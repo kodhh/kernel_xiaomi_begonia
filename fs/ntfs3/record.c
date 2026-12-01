@@ -244,8 +244,8 @@ struct ATTRIB *mi_enum_attr(struct mft_inode *mi, struct ATTRIB *attr)
 	if ((t32 & 0xf) || (t32 > 0x100))
 		return NULL;
 
-	/* Check boundary */
-	if (off + asize > used)
+	/* Check overflow and boundary */
+	if (off + asize < off || off + asize > used)
 		return NULL;
 
 	/* Check size of attribute */
@@ -264,6 +264,13 @@ struct ATTRIB *mi_enum_attr(struct mft_inode *mi, struct ATTRIB *attr)
 		t32 = le32_to_cpu(attr->res.data_size);
 		if (t32 > asize - t16)
 			return NULL;
+
+		if (attr->name_len &&
+		    le16_to_cpu(attr->name_off) +
+			    sizeof(short) * attr->name_len >
+			    t16) {
+			return NULL;
+		}
 
 		return attr;
 	}
@@ -293,8 +300,10 @@ struct ATTRIB *mi_enum_attr(struct mft_inode *mi, struct ATTRIB *attr)
 		return NULL;
 
 	/* Check data/valid/alloc size validity for non-resident */
-	if (attr->nres.data_size < attr->nres.valid_size ||
-	    attr->nres.alloc_size < attr->nres.data_size)
+	if (le64_to_cpu(attr->nres.valid_size) >
+		    le64_to_cpu(attr->nres.data_size) ||
+	    le64_to_cpu(attr->nres.data_size) >
+		    le64_to_cpu(attr->nres.alloc_size))
 		return NULL;
 
 	return attr;

@@ -955,11 +955,17 @@ int run_unpack(struct runs_tree *run, struct ntfs_sb_info *sbi, CLST ino,
 
 			if (!dlcn)
 				return -EINVAL;
-			if (dlcn > 0 && prev_lcn + dlcn < prev_lcn)
+
+			/* Check special combination: 0 + SPARSE_LCN64. */
+			if (!prev_lcn && (u64)dlcn == SPARSE_LCN64) {
+				lcn = SPARSE_LCN64;
+			} else if (dlcn > 0 && prev_lcn + dlcn < prev_lcn) {
 				return -EINVAL;
-			if (dlcn < 0 && prev_lcn + dlcn > prev_lcn)
+			} else if (dlcn < 0 && prev_lcn + dlcn > prev_lcn) {
 				return -EINVAL;
-			lcn = prev_lcn + dlcn;
+			} else {
+				lcn = prev_lcn + dlcn;
+			}
 			prev_lcn = lcn;
 		} else
 			return -EINVAL;
@@ -972,8 +978,6 @@ int run_unpack(struct runs_tree *run, struct ntfs_sb_info *sbi, CLST ino,
 			return -EINVAL;
 
 #ifndef CONFIG_NTFS3_64BIT_CLUSTER
-		if ((lcn + len) < lcn)
-			return -EINVAL;
 		if (next_vcn > 0x100000000ull || (lcn + len) > 0x100000000ull) {
 			ntfs_err(
 				sbi->sb,
